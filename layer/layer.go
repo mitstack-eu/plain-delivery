@@ -18,7 +18,7 @@ const (
 	Internal   Name = "internal"
 )
 
-// A table row binds only this owner's repository, so another owner's repository of the same name reads its manifest.
+// A table row or the scratch rule binds only this owner's repositories, so another owner's repository of the same name reads its manifest.
 const owner = "mitstack-eu"
 
 // A block names its own layer in its manifest, so the table lists only the core, kit and internal repositories.
@@ -77,7 +77,7 @@ func Of(repo string, manifest []byte) (Verdict, error) {
 	}
 	typ, hasType := manifestType(manifest)
 	if org == owner {
-		if listed, rule, ok := tableRule(name); ok {
+		if listed, rule, placed := tableRule(name); placed {
 			return tableVerdict(repo, listed, rule, typ)
 		}
 	}
