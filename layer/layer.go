@@ -49,6 +49,7 @@ var repositories = map[string]Name{
 	"cost-model":            Internal,
 	"workplace-shop":        Internal,
 	"workplace-desk":        Internal,
+	"mitstack-home-ci":      Internal,
 }
 
 // Every scratch proof app mitstack creates for itself, and its -ci and -cd repositories, is named with this prefix, so one rule places them all.
