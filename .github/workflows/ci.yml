@@ -1,7 +1,7 @@
 name: ci
 
-# Every pull request runs the tests and the key gate, and every push to main
-# records the board keys it delivered, each with this repository's own commands.
+# Every pull request builds, tests and scans through block-kit's Go template and
+# runs the key gate, and every push to main records the board keys it delivered.
 on:
   pull_request:
   push:
@@ -13,18 +13,28 @@ permissions:
 
 # Every job runs on GitHub's hosted ubuntu-latest, which is free for a public repository.
 jobs:
-  test:
-    name: test
+  go:
+    uses: mitstack-eu/block-kit/.github/workflows/ci-go.yml@4b2094f6247953c2433867ef605872a2813fd2d8 # v0.91.3
+    # GitHub refuses the call unless it grants what each template job asks for, the push and sign jobs this repository never runs included.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      images: '[]'
+
+  # One check for every job the template runs, which main requires.
+  security:
+    name: security
+    needs: [go]
+    if: always()
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: '1.26.8'
-      - run: go vet ./...
-      - run: go test ./...
+      - name: Fail unless every job of the Go template succeeded
+        env:
+          RESULT: ${{ needs.go.result }}
+        run: test "$RESULT" = success
 
   pr-key-gate:
     name: pr key gate
@@ -49,10 +59,10 @@ jobs:
 
   record-delivery:
     name: record delivery
-    needs: test
+    needs: security
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # It pushes the board-synced anchor tag it advances, with the credential the checkout keeps.
+    # It pushes the board-synced anchor tag it advances.
     permissions:
       contents: write
     # Two close pushes would otherwise read the same anchor and race its advance.
@@ -64,6 +74,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
+      # git asks gh for a credential at the anchor tag's push, and gh answers
+      # with the GH_TOKEN of that step alone, so no token sits in the checkout.
+      - name: Let the anchor tag's push read its credential from its own step
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh auth setup-git --hostname github.com
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: '1.26.8'
@@ -71,5 +88,6 @@ jobs:
         env:
           TRACKER_BASE_URL: ${{ vars.TRACKER_BASE_URL }}
           TRACKER_API_TOKEN: ${{ secrets.TRACKER_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           BEFORE_SHA: ${{ github.event.before }}
         run: go run ./cmd/board-delivery --repo . --before "$BEFORE_SHA" --after "$GITHUB_SHA"
