@@ -22,7 +22,7 @@ func TestOf_OwnerRuledRepositoriesTakeTheirTableLayer(t *testing.T) {
 		"plain-ci": layer.Internal, "plain-cd": layer.Internal, "home-ci": layer.Internal,
 		"scratch-proof-1118b-ci": layer.Internal, "mitstack-home-cluster": layer.Internal,
 		"cost-model": layer.Internal, "workplace-shop": layer.Internal, "workplace-desk": layer.Internal,
-		"mitstack-home-ci": layer.Internal, "salescompel": layer.Internal,
+		"mitstack-home-ci": layer.Internal, "salescompel": layer.Internal, "design-system": layer.Internal,
 	}
 	for name, want := range ruled {
 		repo := "mitstack-eu/" + name
