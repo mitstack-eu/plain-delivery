@@ -263,6 +263,12 @@ This repository's own CI runs the commands from its checkout, as
 `go run ./cmd/pr-keys` and `go run ./cmd/board-delivery`, so a change here is
 gated and recorded by the code it changes.
 
+The `go` job builds, vets, lints, tests and scans the module through
+block-kit's Go template, `ci-go.yml`, named by the full commit of a block-kit
+release with the tag beside it as a comment. The `security` job passes only
+when every job of that template passed, and `main` requires it, so a known
+vulnerable module or a committed key stops the pull request that brings it.
+
 ## How a release is cut
 
 A release is a `vX.Y.Z` tag on a commit of `main`, cut by hand with
