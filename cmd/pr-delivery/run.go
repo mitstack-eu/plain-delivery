@@ -44,9 +44,26 @@ func Run(args []string, stdout io.Writer) int {
 		fmt.Fprintf(stdout, "pr-delivery: reading the commits from %s to %s: %v\n", *base, *head, err)
 		return 1
 	}
+	keyless := slices.Contains(keylessApps, *author)
+	// Only an App's placement skips the checks, since a person could rewrite a lock to match a hand edit.
+	if keyless {
+		placed, err := findPlacement(*repo, *base, *head)
+		if err != nil {
+			fmt.Fprintf(stdout, "pr-delivery: reading the release lock at %s: %v\n", *head, err)
+			return 1
+		}
+		if placed != nil && len(placed.Problems) == 0 {
+			fmt.Fprintf(stdout, "pr-delivery: every change lies in %s, and its release lock %s matches all %d of its files, so this placed release needs no test-first order and no board key\n", placed.Folder, placed.Lock, placed.Files)
+			return 0
+		}
+		if placed != nil {
+			for _, p := range placed.Problems {
+				fmt.Fprintf(stdout, "pr-delivery: %s is not a placed release: %s\n", placed.Folder, p)
+			}
+		}
+	}
 	failures := judgeOrder(commits)
 	token := os.Getenv("TRACKER_API_TOKEN")
-	keyless := slices.Contains(keylessApps, *author)
 	if keyless {
 		fmt.Fprintf(stdout, "pr-delivery: %s is a GitHub App on the keyless list, so the board is not asked about its keys\n", *author)
 	} else {
