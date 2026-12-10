@@ -147,6 +147,21 @@ included. GitHub gives a login ending in `[bot]` only to an App, so a person
 cannot open a pull request under a listed login. Adding an App to the list
 takes a change to that file, and no label, trailer or variable extends it.
 
+A listed App's pull request that only places a release is spared the commit
+order too. The command takes every path that changes between the merge base
+and the head, counting a rename at both ends. It then looks for the deepest
+folder below the repository's root that holds them all and whose root holds
+exactly one `*.lock` file listing digests. Each line of that lock, other than
+a `#` comment, holds a sha256 in hex, two spaces, and a path inside the
+folder. The command reads every file under the folder from the head commit
+and hashes it itself, so nothing from the pull request runs. It passes the
+pull request only when the lock lists every file with its digest, names no
+file the folder lacks and no path leading out of it, and every file in the
+folder is a plain file, not executable, a link or a submodule. When any of
+these fails, it prints why and judges the pull request in full. When git
+cannot read the folder at all, the run fails. A person's pull request is never
+spared this way, since a person can rewrite a lock to match a hand edit.
+
 Run it on a branch before you open its pull request, with the board address
 and token from your environment. `origin/main` stands for the base the pull
 request will target:
