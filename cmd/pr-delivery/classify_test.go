@@ -116,6 +116,20 @@ func TestClassifyPatch(t *testing.T) {
 		"+      --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.6 \\\n" +
 		"+      --replace go.opentelemetry.io/otel=go.opentelemetry.io/otel@v1.47.0 \\\n" +
 		"+      --replace go.opentelemetry.io/otel/sdk/log=go.opentelemetry.io/otel/sdk/log@v1.47.0\n"
+	const (
+		oldDigest  = "sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579"
+		newDigest  = "sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5"
+		browser    = "mcr.microsoft.com/playwright"
+		oldBrowser = browser + ":v1.65.1-noble@" + oldDigest
+		newBrowser = browser + ":v1.65.2-noble@" + newDigest
+	)
+	lineMove := func(old, new string) string {
+		return "@@ -30 +30 @@ jobs:\n-" + old + "\n+" + new + "\n"
+	}
+	imageMove := func(old, new string) string {
+		return lineMove("      image: "+old, "      image: "+new)
+	}
+	browserMove := imageMove(oldBrowser, newBrowser)
 	cases := []struct {
 		name, path, patch string
 		want              pathClass
@@ -182,6 +196,48 @@ func TestClassifyPatch(t *testing.T) {
 			patchOf("api/internal/scaffold/blockkitv1/Dockerfile.tmpl", caddyPins), classCode},
 		{"a pin moved and a RUN line changed in the same Dockerfile is code", edgeBuild,
 			patchOf(edgeBuild, caddyPins, "@@ -20 +20 @@\n-RUN apk add --no-cache git\n+RUN apk add --no-cache git curl\n"), classCode},
+		{"an image pinned by tag and digest moved to a new tag and digest is other", workflow,
+			patchOf(workflow, browserMove), classOther},
+		{"an image moved to a new tag and digest with its trailing comment changed is other", workflow,
+			patchOf(workflow, imageMove(oldBrowser+" # Chromium 143", newBrowser+" # Chromium 144")), classOther},
+		{"a uses ref and an image moved in one patch are other", workflow,
+			patchOf(workflow, checkoutBump, browserMove), classOther},
+		{"an image in a registry named with a port moved to a new tag and digest is other", workflow,
+			patchOf(workflow, imageMove("registry.example.com:5000/playwright:v1.65.1@"+oldDigest, "registry.example.com:5000/playwright:v1.65.2@"+newDigest)), classOther},
+		{"an image move that also changes the registry's port is code", workflow,
+			patchOf(workflow, imageMove("registry.example.com:5000/playwright:v1.65.1@"+oldDigest, "registry.example.com:5001/playwright:v1.65.2@"+newDigest)), classCode},
+		{"an image with no tag whose registry's port and digest change is code", workflow,
+			patchOf(workflow, imageMove("registry.example.com:5000/playwright@"+oldDigest, "registry.example.com:5001/playwright@"+newDigest)), classCode},
+		{"an image move that also changes the registry is code", workflow,
+			patchOf(workflow, imageMove(oldBrowser, "ghcr.io/playwright:v1.65.2-noble@"+newDigest)), classCode},
+		{"an image move that also changes the repository is code", workflow,
+			patchOf(workflow, imageMove(oldBrowser, browser+"-fork:v1.65.2-noble@"+newDigest)), classCode},
+		{"an image move that drops the digest is code", workflow,
+			patchOf(workflow, imageMove(oldBrowser, browser+":v1.65.2-noble")), classCode},
+		{"an image move that drops the tag is code", workflow,
+			patchOf(workflow, imageMove(oldBrowser, browser+"@"+newDigest)), classCode},
+		{"an image whose tag moves over the same digest is code", workflow,
+			patchOf(workflow, imageMove(oldBrowser, browser+":v1.65.2-noble@"+oldDigest)), classCode},
+		{"an image whose digest moves under the same tag is code", workflow,
+			patchOf(workflow, imageMove(oldBrowser, browser+":v1.65.1-noble@"+newDigest)), classCode},
+		{"an image move onto a digest shorter than 64 hex digits is code", workflow,
+			patchOf(workflow, imageMove(oldBrowser, browser+":v1.65.2-noble@sha256:d25b33f3")), classCode},
+		{"an image named by its tag alone moved to a new tag is code", workflow,
+			patchOf(workflow, imageMove("postgres:16-alpine", "postgres:17-alpine")), classCode},
+		{"an image move that also changes the indentation is code", workflow,
+			patchOf(workflow, lineMove("      image: "+oldBrowser, "        image: "+newBrowser)), classCode},
+		{"an image move that also changes the key is code", workflow,
+			patchOf(workflow, lineMove("      image: "+oldBrowser, "      name: "+newBrowser)), classCode},
+		{"an image version moved under a key other than image is code", workflow,
+			patchOf(workflow, lineMove("      BROWSER: "+oldBrowser, "      BROWSER: "+newBrowser)), classCode},
+		{"text after an image's digest other than a comment is code", workflow,
+			patchOf(workflow, imageMove(oldBrowser, newBrowser+" --privileged")), classCode},
+		{"an image move plus an added options line is code", workflow,
+			patchOf(workflow, browserMove, "@@ -30,0 +31 @@ jobs:\n+      options: --privileged\n"), classCode},
+		{"an image move plus a changed run line is code", workflow,
+			patchOf(workflow, browserMove, "@@ -44 +44 @@\n-      - run: make test\n+      - run: make check\n"), classCode},
+		{"the same image move in a YAML file outside .github/workflows keeps the path's class, code", "deploy/compose.yml",
+			patchOf("deploy/compose.yml", browserMove), classCode},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

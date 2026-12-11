@@ -59,24 +59,40 @@ table in `cmd/pr-delivery/classify.go`.
 | Class | Examples |
 |---|---|
 | test | `*_test.go`, `*_test.sh`, `*.test.ts`, an OpenTofu test `*.tftest.hcl`, the `terraform.tfvars` that `tofu test` loads from a `tests/` directory, a Playwright spec under `app/e2e/`, anything under a `testdata/` directory |
-| other | Markdown, `docs/`, a block pin under `blocks/pins/`, a submodule pin, the root `.gitmodules` file that lists the submodules, `go.mod`, `go.sum`, `package-lock.json`, a workflow change that only moves action versions, and a Dockerfile change that only moves module versions |
+| other | Markdown, `docs/`, a block pin under `blocks/pins/`, a submodule pin, the root `.gitmodules` file that lists the submodules, `go.mod`, `go.sum`, `package-lock.json`, a workflow change that only moves action and image versions, and a Dockerfile change that only moves module versions |
 | code | Every path the table does not name |
 
 A workflow under `.github/workflows/` is code, with one exception that
 `classifyPatch` in `cmd/pr-delivery/classify.go` reads from the commit's
-patch. When every changed line is a `uses:` line, replaced one for one, and
-only the version after `@` and its trailing comment differ, the file counts as
-other, like a `go.sum` line. Dependabot's Actions bump changes exactly that,
-as in this illustration, whose hashes are placeholders rather than real
-releases:
+patch. The file counts as other, like a `go.sum` line, when every changed
+line is replaced one for one and each replacement moves only a version, in one
+of two forms:
+
+1. A `uses:` line where only the version after `@` and its trailing comment
+   differ.
+2. An `image:` line named by tag and digest, as `<image>:<tag>@sha256:<digest>`,
+   where both the tag and the digest differ. Its trailing comment may differ
+   too, while its registry, port, repository and indentation stay as they were.
+
+Dependabot's Actions bump changes exactly the first form, as in this
+illustration, whose hashes are placeholders rather than real releases:
 
 ```diff
 -      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v7.0.0
 +      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v7.0.1
 ```
 
+An update of a test tool often moves the container image that carries the
+tool, which is the second form:
+
+```diff
+-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
++      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+```
+
 The rule holds for every author. Any other changed line, such as an added
-`with:` input, a new step or a different action, keeps the file code.
+`with:` input, a new step, a different action or an image named by its tag
+alone, keeps the file code.
 
 A file named `Dockerfile` is code too, with a second exception that
 `modulePinsOnly` in `cmd/pr-delivery/classify.go` reads from the patch. A
