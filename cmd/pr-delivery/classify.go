@@ -107,13 +107,16 @@ var (
 	refSuffix  = regexp.MustCompile(`^[^\s#]+(?:\s+#.*)?$`)
 )
 
-// classifyPatch places a changed path in its class, where a workflow whose patch only moves `uses:` refs, or a Dockerfile whose patch only moves module versions or comments, is a version pin, so other.
+// pinnedImage splits an `image:` line named by tag and digest into everything up to the repository, the tag and the digest; only the registry may carry a colon, so its port is never read as a tag.
+var pinnedImage = regexp.MustCompile(`^(\s*image:\s+(?:[A-Za-z0-9.-]+(?::[0-9]+)?/)?[a-z0-9._-]+(?:/[a-z0-9._-]+)*):([A-Za-z0-9_][A-Za-z0-9_.-]*)@(sha256:[0-9a-f]{64})(?:\s+#.*)?$`)
+
+// classifyPatch places a changed path in its class, where a workflow whose patch only moves `uses:` refs and image versions, or a Dockerfile whose patch only moves module versions or comments, is a version pin, so other.
 func classifyPatch(p, patch string) pathClass {
 	class := classify(p, false)
 	if class != classCode {
 		return class
 	}
-	if (isWorkflow(p) && refOnlyBump(patch)) || (isDockerfile(p) && modulePinsOnly(patch)) {
+	if (isWorkflow(p) && versionMovesOnly(patch)) || (isDockerfile(p) && modulePinsOnly(patch)) {
 		return classOther
 	}
 	return class
@@ -165,8 +168,8 @@ func parseHunks(patch string) ([]hunk, bool) {
 	return hunks, len(hunks) > 0
 }
 
-// refOnlyBump reports whether every hunk of a -U0 patch replaces uses: lines one for one, changing only the ref after "@" and its comment.
-func refOnlyBump(patch string) bool {
+// versionMovesOnly reports whether every hunk of a -U0 patch replaces lines one for one, each moving only an action's ref or an image's tag and digest, with its comment.
+func versionMovesOnly(patch string) bool {
 	hunks, ok := parseHunks(patch)
 	if !ok {
 		return false
@@ -176,7 +179,7 @@ func refOnlyBump(patch string) bool {
 			return false
 		}
 		for i := range h.removed {
-			if !sameUsesLine(h.removed[i], h.added[i]) {
+			if !sameUsesLine(h.removed[i], h.added[i]) && !sameImageMoved(h.removed[i], h.added[i]) {
 				return false
 			}
 		}
@@ -192,6 +195,12 @@ func sameUsesLine(old, new string) bool {
 	newPrefix, newRef, ok := strings.Cut(new, "@")
 	return ok && oldPrefix == newPrefix && usesPrefix.MatchString(oldPrefix) &&
 		refSuffix.MatchString(oldRef) && refSuffix.MatchString(newRef)
+}
+
+// sameImageMoved reports whether both lines name the same image at another tag and another digest, since a tag alone can be moved onto any content.
+func sameImageMoved(old, new string) bool {
+	from, to := pinnedImage.FindStringSubmatch(old), pinnedImage.FindStringSubmatch(new)
+	return from != nil && to != nil && from[1] == to[1] && from[2] != to[2] && from[3] != to[3]
 }
 
 // A pin's first path element holds a dot, as Go requires of a module path, and its version is a full semver tag, so `@latest` never counts; lineEnd allows a trailing `;`, `\`, or both in that order.
