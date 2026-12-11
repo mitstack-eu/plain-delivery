@@ -186,6 +186,17 @@ func TestRun(t *testing.T) {
 	ciBumped := workflowHead + newCheckout + " # v7.0.1\n" + workflowTail
 	ciBumpedWithInput := workflowHead + newCheckout + " # v7.0.1\n        with:\n          fetch-depth: 0\n" + workflowTail
 	const (
+		nightly    = ".github/workflows/nightly.yml"
+		oldBrowser = "mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579"
+		newBrowser = "mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5"
+		addedStep  = "      - run: make browser\n"
+	)
+	e2eOn := func(image string) string {
+		return "name: e2e\non: [push]\njobs:\n  e2e:\n    runs-on: ubuntu-latest\n    container:\n      image: " + image + "\n    steps:\n      - run: npm run e2e\n"
+	}
+	browserPaths := []string{workflow, nightly, "app/package.json", "app/package-lock.json"}
+	onOldBrowser := step{paths: browserPaths, content: map[string]string{workflow: e2eOn(oldBrowser), nightly: e2eOn(oldBrowser)}, seed: true}
+	const (
 		caddyfile = "app/Dockerfile"
 		walgfile  = "deploy/wal-shipper/Dockerfile"
 		joseRepl  = "      --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.6"
@@ -352,6 +363,18 @@ func TestRun(t *testing.T) {
 			[]step{
 				{paths: []string{caddyfile}, content: map[string]string{caddyfile: caddyBefore}, seed: true},
 				{paths: []string{caddyfile}, content: map[string]string{caddyfile: caddyRunChanged}},
+			}, inProgress, 1,
+			"pr-delivery: the code this pull request changes has no test, since no commit changes a test file"},
+		{"a person's package update moving two workflows' shared image to a new tag and digest passes with no test commit", "MIT-12: take Playwright 1.65.2", "",
+			[]step{
+				onOldBrowser,
+				{paths: browserPaths, content: map[string]string{workflow: e2eOn(newBrowser), nightly: e2eOn(newBrowser)}},
+			}, inProgress, 0,
+			"pr-delivery: 1 commit(s) judged: the tests came first and every key is claimed"},
+		{"the same package update with a step added to one workflow, with no test, fails as code with no test", "MIT-12: take Playwright 1.65.2", "",
+			[]step{
+				onOldBrowser,
+				{paths: browserPaths, content: map[string]string{workflow: e2eOn(newBrowser) + addedStep, nightly: e2eOn(newBrowser)}},
 			}, inProgress, 1,
 			"pr-delivery: the code this pull request changes has no test, since no commit changes a test file"},
 	}
