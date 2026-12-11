@@ -107,10 +107,10 @@ var (
 	refSuffix  = regexp.MustCompile(`^[^\s#]+(?:\s+#.*)?$`)
 )
 
-// pinnedImage splits an `image:` line named by tag and digest into everything up to the repository, the tag and the digest; only the registry may carry a colon, so its port is never read as a tag.
+// pinnedImage lets only the registry carry a colon before the tag, so a port is never read as a tag.
 var pinnedImage = regexp.MustCompile(`^(\s*image:\s+(?:[A-Za-z0-9.-]+(?::[0-9]+)?/)?[a-z0-9._-]+(?:/[a-z0-9._-]+)*):([A-Za-z0-9_][A-Za-z0-9_.-]*)@(sha256:[0-9a-f]{64})(?:\s+#.*)?$`)
 
-// classifyPatch places a changed path in its class, where a workflow whose patch only moves `uses:` refs and image versions, or a Dockerfile whose patch only moves module versions or comments, is a version pin, so other.
+// classifyPatch counts a patch that only moves versions as other, even in a workflow or a Dockerfile, since it carries no logic a test could pin.
 func classifyPatch(p, patch string) pathClass {
 	class := classify(p, false)
 	if class != classCode {
@@ -168,7 +168,6 @@ func parseHunks(patch string) ([]hunk, bool) {
 	return hunks, len(hunks) > 0
 }
 
-// versionMovesOnly reports whether every hunk of a -U0 patch replaces lines one for one, each moving only an action's ref or an image's tag and digest, with its comment.
 func versionMovesOnly(patch string) bool {
 	hunks, ok := parseHunks(patch)
 	if !ok {
@@ -197,7 +196,7 @@ func sameUsesLine(old, new string) bool {
 		refSuffix.MatchString(oldRef) && refSuffix.MatchString(newRef)
 }
 
-// sameImageMoved reports whether both lines name the same image at another tag and another digest, since a tag alone can be moved onto any content.
+// sameImageMoved needs both the tag and the digest to differ, since a digest that changes under the same tag is a repointed tag rather than a version move.
 func sameImageMoved(old, new string) bool {
 	from, to := pinnedImage.FindStringSubmatch(old), pinnedImage.FindStringSubmatch(new)
 	return from != nil && to != nil && from[1] == to[1] && from[2] != to[2] && from[3] != to[3]
