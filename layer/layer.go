@@ -80,8 +80,11 @@ func Of(repo string, manifest []byte) (Verdict, error) {
 	}
 	typ, hasType := manifestType(manifest)
 	if org == owner {
-		if listed, rule, placed := tableRule(name); placed {
-			return tableVerdict(repo, listed, rule, typ)
+		if listed, ok := repositories[name]; ok {
+			return rowVerdict(repo, listed, typ)
+		}
+		if strings.HasPrefix(name, scratchPrefix) {
+			return scratchVerdict(repo, typ), nil
 		}
 	}
 	if manifest == nil {
@@ -97,23 +100,20 @@ func Of(repo string, manifest []byte) (Verdict, error) {
 	return Verdict{Layer: layer, Source: fmt.Sprintf("%s's manifest.yaml says type: %s", repo, typ)}, nil
 }
 
-// tableRule returns the layer the table gives an owner repository's name and the words saying why, a named row winning over the scratch rule.
-func tableRule(name string) (Name, string, bool) {
-	if listed, ok := repositories[name]; ok {
-		return listed, fmt.Sprintf("is listed as %s in plain-delivery's layer table", listed), true
-	}
-	if strings.HasPrefix(name, scratchPrefix) {
-		return Internal, fmt.Sprintf("has a name starting %s, which plain-delivery's layer table places as %s", scratchPrefix, Internal), true
-	}
-	return "", "", false
-}
-
-// tableVerdict places a table repository, refusing one whose manifest says block or capability, since a repository belongs to one layer.
-func tableVerdict(repo string, listed Name, rule, manifestTyp string) (Verdict, error) {
+// rowVerdict places a repository a table row names, refusing one whose manifest says block or capability, since a repository belongs to one layer.
+func rowVerdict(repo string, listed Name, manifestTyp string) (Verdict, error) {
 	if _, claimsBlock := manifestLayers[manifestTyp]; claimsBlock {
 		return Verdict{}, fmt.Errorf("%w: %s is %s in plain-delivery's layer table, yet its manifest.yaml says type: %s", ErrUnplaced, repo, listed, manifestTyp)
 	}
-	return Verdict{Layer: listed, Source: fmt.Sprintf("%s %s", repo, rule)}, nil
+	return Verdict{Layer: listed, Source: fmt.Sprintf("%s is listed as %s in plain-delivery's layer table", repo, listed)}, nil
+}
+
+// scratchVerdict places a scratch- repository as internal, unless its manifest says block or capability, since a block is tested from a scratch repository.
+func scratchVerdict(repo, manifestTyp string) Verdict {
+	if manifestLayer, ok := manifestLayers[manifestTyp]; ok {
+		return Verdict{Layer: manifestLayer, Source: fmt.Sprintf("%s's manifest.yaml says type: %s, which outweighs the %s place plain-delivery's layer table gives a name starting %s", repo, manifestTyp, Internal, scratchPrefix)}
+	}
+	return Verdict{Layer: Internal, Source: fmt.Sprintf("%s has a name starting %s, which plain-delivery's layer table places as %s", repo, scratchPrefix, Internal)}
 }
 
 // Only an unindented type: line counts, since a nested type: belongs to another field.
