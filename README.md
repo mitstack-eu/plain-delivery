@@ -233,6 +233,9 @@ That script calls the command, and no job in this repository's CI runs it.
    `scratchPrefix`. mitstack names each scratch proof app it creates for
    itself, and that app's `-ci` and `-cd` repositories, this way, so none
    needs a row of its own and none leaves one behind once the app is deleted.
+   When its manifest says `type: block` or `type: capability`, it takes that
+   layer instead, because a builder tests a block from a scratch repository
+   before it is published.
 3. Any other repository takes `block` or `capability` from the first
    unindented `type:` line of its root `manifest.yaml`. An indented `type:`
    deeper in the file belongs to a nested field and does not count.
@@ -242,11 +245,6 @@ That script calls the command, and no job in this repository's CI runs it.
 For a repository a row names, the manifest is read only to catch a conflict.
 One whose manifest says `type: block` or `type: capability` is unplaced,
 because one repository cannot hold two layers.
-
-A scratch repository whose manifest says `type: block` or `type: capability`
-takes that layer instead of `internal`, because a builder tests a block from
-a scratch repository before it is published. One with no manifest, or whose
-manifest names neither type, stays `internal`.
 
 The command prints one line, which starts with the layer and a colon:
 
