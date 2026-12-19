@@ -239,10 +239,14 @@ That script calls the command, and no job in this repository's CI runs it.
 4. Every other repository is unplaced, and the answer names it and the
    reason.
 
-For a repository the table places, by a row or by the scratch rule, the
-manifest is read only to catch a conflict. One whose manifest says
-`type: block` or `type: capability` is unplaced, because one repository
-cannot hold two layers.
+For a repository a row names, the manifest is read only to catch a conflict.
+One whose manifest says `type: block` or `type: capability` is unplaced,
+because one repository cannot hold two layers.
+
+A scratch repository whose manifest says `type: block` or `type: capability`
+takes that layer instead of `internal`, because a builder tests a block from
+a scratch repository before it is published. One with no manifest, or whose
+manifest names neither type, stays `internal`.
 
 The command prints one line, which starts with the layer and a colon:
 
