@@ -45,6 +45,51 @@ func TestOf_OwnerScratchRepositoriesTakeInternalFromTheTableRule(t *testing.T) {
 	}
 }
 
+func TestOf_OwnerScratchRepositoryWithABlockOrCapabilityManifestTakesTheManifestLayer(t *testing.T) {
+	cases := []struct {
+		name, manifest string
+		want           layer.Name
+	}{
+		{"a scratch- repository holding a test block takes block from its manifest", "name: line\ntype: block\n", layer.Block},
+		{"a scratch- repository holding a test capability takes capability from its manifest", "type: capability # test host\n", layer.Capability},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := "mitstack-eu/scratch-7538-line"
+
+			got, err := layer.Of(repo, []byte(tc.manifest))
+
+			if err != nil || got.Layer != tc.want {
+				t.Fatalf("Of(%q, %q) = %+v, %v; want %s", repo, tc.manifest, got, err, tc.want)
+			}
+			for _, words := range []string{repo, "scratch-", "manifest.yaml says type: " + string(tc.want)} {
+				if !strings.Contains(got.Source, words) {
+					t.Errorf("Of(%q, %q) source %q; want it to name %q", repo, tc.manifest, got.Source, words)
+				}
+			}
+		})
+	}
+}
+
+func TestOf_OwnerScratchRepositoryWhoseManifestNamesNoBlockTypeStaysInternal(t *testing.T) {
+	cases := []struct{ name, manifest string }{
+		{"a scratch- manifest whose type is an app stays internal", "type: app\n"},
+		{"a scratch- manifest with no type line stays internal", "name: proof\n"},
+		{"a scratch- manifest whose only type line is nested stays internal", "spec:\n  type: block\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := "mitstack-eu/scratch-6396-health"
+
+			got, err := layer.Of(repo, []byte(tc.manifest))
+
+			if err != nil || got.Layer != layer.Internal || !strings.Contains(got.Source, "layer table") {
+				t.Errorf("Of(%q, %q) = %+v, %v; want internal from the layer table's scratch- rule", repo, tc.manifest, got, err)
+			}
+		})
+	}
+}
+
 func TestOf_ManifestTypeLine(t *testing.T) {
 	cases := []struct {
 		name, manifest string
@@ -78,7 +123,7 @@ func TestOf_Refusals(t *testing.T) {
 		{"a manifest with no top-level type line is unplaced", "mitstack-eu/odd", []byte("spec:\n  type: block\n"), layer.ErrUnplaced, []string{"no top-level type: line"}},
 		{"a table repository whose manifest names a block type is unplaced", "mitstack-eu/block-kit", []byte("type: block\n"), layer.ErrUnplaced, []string{"kit", "type: block"}},
 		{"another owner's repository named like a table row reads only its manifest", "someone/block-kit", nil, layer.ErrUnplaced, []string{"someone/block-kit"}},
-		{"a scratch- repository whose manifest names a block type is unplaced", "mitstack-eu/scratch-x", []byte("type: block\n"), layer.ErrUnplaced, []string{"mitstack-eu/scratch-x", "layer table", "type: block"}},
+		{"a table repository whose manifest names a capability type is unplaced", "mitstack-eu/mitstack", []byte("type: capability\n"), layer.ErrUnplaced, []string{"core", "type: capability"}},
 		{"another owner's scratch- repository with no manifest is unplaced", "someone/scratch-x", nil, layer.ErrUnplaced, []string{"someone/scratch-x", "no manifest.yaml"}},
 		{"a name without an owner is refused", "block-kit", nil, layer.ErrRepositoryName, []string{"block-kit"}},
 		{"a name with two slashes is refused", "a/b/c", nil, layer.ErrRepositoryName, []string{"a/b/c"}},
