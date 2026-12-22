@@ -18,11 +18,11 @@ func TestOf_OwnerRuledRepositoriesTakeTheirTableLayer(t *testing.T) {
 		"mitstack-workspace": layer.Internal, "plain": layer.Internal,
 		"plain-delivery": layer.Internal, "home-infra": layer.Internal,
 		"home": layer.Internal, "webshop-starter": layer.Internal, "alpha-site-preview": layer.Internal,
-		"mitstack-home-gitops": layer.Internal, "management": layer.Internal,
+		"mitstack-gitops": layer.Internal, "management": layer.Internal,
 		"plain-ci": layer.Internal, "plain-cd": layer.Internal, "home-ci": layer.Internal,
 		"scratch-proof-1118b-ci": layer.Internal, "mitstack-home-cluster": layer.Internal,
 		"cost-model": layer.Internal, "workplace-shop": layer.Internal, "workplace-desk": layer.Internal,
-		"mitstack-home-ci": layer.Internal, "salescompel": layer.Internal, "design-system": layer.Internal,
+		"mitstack-ci": layer.Internal, "salescompel": layer.Internal, "design-system": layer.Internal,
 		"mitstack-engineering-course": layer.Internal,
 	}
 	for name, want := range ruled {
