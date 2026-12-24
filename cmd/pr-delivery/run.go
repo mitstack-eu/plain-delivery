@@ -20,7 +20,7 @@ var keylessApps = []string{
 // releaseApps are the logins of the GitHub Apps whose placed releases go without the test-first order and still need a claimed key in the title.
 var releaseApps = []string{"mitstack-platform[bot]"}
 
-// Run judges the commits in merge-base(--base, --head)..--head and --title, writing every message to stdout and returning 2 on a bad flag, 1 on a failed check and 0 on a pass.
+// Run judges the commits in merge-base(--base, --head)..--head and --title, or with --placed-release only whether they place a release that needs a key, writing every message to stdout and returning 2 on a bad flag, 1 on a failed check and 0 on a pass.
 func Run(args []string, stdout io.Writer) int {
 	fs := flag.NewFlagSet("pr-delivery", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
