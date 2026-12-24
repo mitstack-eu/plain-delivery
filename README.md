@@ -163,8 +163,13 @@ included. GitHub gives a login ending in `[bot]` only to an App, so a person
 cannot open a pull request under a listed login. Adding an App to the list
 takes a change to that file, and no label, trailer or variable extends it.
 
-A listed App's pull request that only places a release is spared the commit
-order too. The command takes every path that changes between the merge base
+A third App, `mitstack-platform[bot]`, goes without a key only when its pull
+request places a release, such as a new version of the design system. It
+stands in `releaseApps` in the same file. Every other pull request it opens is
+judged in full, with its keys and their status.
+
+A pull request that only places a release is spared the commit order too when
+one of these three Apps opens it. The command takes every path that changes between the merge base
 and the head, counting a rename at both ends. It then looks for the deepest
 folder below the repository's root that holds them all and whose root holds
 exactly one `*.lock` file listing digests. Each line of that lock, other than

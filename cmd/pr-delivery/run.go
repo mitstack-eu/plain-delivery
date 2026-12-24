@@ -17,6 +17,9 @@ var keylessApps = []string{
 	"mitstack-ci[bot]", // the workspace's platform pin bump
 }
 
+// releaseApps are the logins of the GitHub Apps that go without a board key only where a pull request places a release, since a board issue stands behind their other pull requests.
+var releaseApps = []string{"mitstack-platform[bot]"}
+
 // Run judges the commits in merge-base(--base, --head)..--head and --title, writing every message to stdout and returning 2 on a bad flag, 1 on a failed check and 0 on a pass.
 func Run(args []string, stdout io.Writer) int {
 	fs := flag.NewFlagSet("pr-delivery", flag.ContinueOnError)
@@ -46,7 +49,7 @@ func Run(args []string, stdout io.Writer) int {
 	}
 	keyless := slices.Contains(keylessApps, *author)
 	// Only an App's placement skips the checks, since a person could rewrite a lock to match a hand edit.
-	if keyless {
+	if keyless || slices.Contains(releaseApps, *author) {
 		placed, err := findPlacement(*repo, *base, *head)
 		if err != nil {
 			fmt.Fprintf(stdout, "pr-delivery: reading the release lock at %s: %v\n", *head, err)
