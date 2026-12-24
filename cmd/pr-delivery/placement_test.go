@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// A pull request a keyless App opens that only places a release, every file matching the lock at the folder's root, needs no test-first order and no board key.
+// A pull request that an App on either list opens and that only places a release, every file matching the lock at the folder's root, needs no test-first order and no board key.
 
 const (
 	kitFolder = "vendor/kit"
