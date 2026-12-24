@@ -143,7 +143,8 @@ nor code, since it changes no behaviour and no assertion.
 
 The second rule takes every key the title and the commits name, delivering or
 referencing, as `pr-keys` reads them. The title and at least one commit must
-each name one. The command then asks the board for each key's status in one
+each name one, except where a placed release described below needs only the
+title's. The command then asks the board for each key's status in one
 `GET /v1/issues?keys=...&fields=status` request, and passes only a key that is
 `In Progress` or `Pull Request`. A key the board does not hold fails, and so
 does one in any other status, such as `Backlog`, `Ready`, `Done` or
@@ -159,24 +160,46 @@ workflow passes the author's login from the event as `PR_AUTHOR`, or the
 command takes it as `--author`. For a listed login, the command judges
 neither the keys nor their status and asks the board nothing, while it still
 judges the commit order. Every other author is judged in full, another App
-included. GitHub gives a login ending in `[bot]` only to an App, so a person
-cannot open a pull request under a listed login. Adding an App to the list
-takes a change to that file, and no label, trailer or variable extends it.
+included, except for the placed releases described below. GitHub gives a login
+ending in `[bot]` only to an App, so a person cannot open a pull request under
+a listed login. Adding an App to the list takes a change to that file, and no
+label, trailer or variable extends it.
 
-A listed App's pull request that only places a release is spared the commit
-order too. The command takes every path that changes between the merge base
-and the head, counting a rename at both ends. It then looks for the deepest
-folder below the repository's root that holds them all and whose root holds
-exactly one `*.lock` file listing digests. Each line of that lock, other than
-a `#` comment, holds a sha256 in hex, two spaces, and a path inside the
-folder. The command reads every file under the folder from the head commit
-and hashes it itself, so nothing from the pull request runs. It passes the
-pull request only when the lock lists every file with its digest, names no
-file the folder lacks and no path leading out of it, and every file in the
-folder is a plain file, not executable, a link or a submodule. When any of
-these fails, it prints why and judges the pull request in full. When git
+A third App, `mitstack-platform[bot]`, stands in `releaseApps` in the same
+file. Some of its pull requests place a release, which means that they only
+copy the finished files another repository released, such as a new version of
+the design system, into one folder of this one. Such a pull request needs no
+test-first order, and it still names a claimed issue in its title. Its commit
+may go without a key, because the App writes that commit before the issue
+exists. A key the commit does name is judged like any other. Every other pull
+request the App opens is judged in full.
+
+A pull request by `dependabot[bot]` or `mitstack-ci[bot]` that places a release
+is spared the commit order as well. To tell a placed release, the command takes
+every path that changes between the merge base and the head, counting a rename
+at both ends. It then looks for the deepest folder below the repository's root
+that holds them all and whose root holds exactly one `*.lock` file listing
+digests. Each line of that lock, other than a `#` comment, holds a sha256 in
+hex, two spaces, and a path inside the folder. The command reads every file
+under the folder from the head commit and hashes it itself, so nothing from the
+pull request runs. It counts the pull request as a placed release only when the
+lock lists every file but itself with its digest, names no file the folder
+lacks and no path leading out of it, and every file in the folder is a plain
+file, never an executable, a link or a submodule. When any of these fails, it
+prints why and judges the pull request in full. When git
 cannot read the folder at all, the run fails. A person's pull request is never
 spared this way, since a person can rewrite a lock to match a hand edit.
+
+The pipeline of the repository that receives a release files the issue for it,
+so it first asks whether a pull request is such a release. With
+`--placed-release` the command judges no order and no key. It exits 0 only for
+a placed release by an App in `releaseApps`, and 1 for every other pull
+request:
+
+```sh
+PR_AUTHOR="mitstack-platform[bot]" \
+  go run ./cmd/pr-delivery --repo . --base origin/main --head HEAD --placed-release
+```
 
 Run it on a branch before you open its pull request, with the board address
 and token from your environment. `origin/main` stands for the base the pull

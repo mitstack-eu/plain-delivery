@@ -22,6 +22,9 @@ const (
 	pinBumpApp    = "mitstack-ci[bot]"
 )
 
+// platformApp is the App whose placed releases go without the test-first order, while every one of its pull requests needs a key.
+const platformApp = "mitstack-platform[bot]"
+
 // step is one commit: rename moves a file first, keeping or appending to its body, remove deletes files, then each path is written, or, for a gitlink step, pointed at the seed commit as a submodule. A path in content is written with exactly that text. A seed step is committed into the seed itself, so the range starts after it.
 type step struct {
 	paths      []string
@@ -349,6 +352,12 @@ func TestRun(t *testing.T) {
 		{"an App off the list fails without a key", "chore: bump platform submodule", "renovate[bot]",
 			[]step{{paths: []string{"platform"}, subject: "chore: bump platform submodule", gitlink: true}}, nil, 1,
 			"pr-delivery: the title names no board key"},
+		{"the platform App's pull request that places no release fails without a key", "chore: bump platform submodule", platformApp,
+			[]step{{paths: []string{"platform"}, subject: "chore: bump platform submodule", gitlink: true}}, nil, 1,
+			"pr-delivery: the title names no board key"},
+		{"the platform App's pull request that places no release passes on a claimed key, which the board is asked about", "MIT-12: bump platform submodule", platformApp,
+			[]step{{paths: []string{"platform"}, subject: "MIT-12: bump platform submodule", gitlink: true}}, inProgress, 0,
+			"pr-delivery: 1 commit(s) judged: the tests came first and every key is claimed"},
 		{"a person fails without a key", "chore: bump platform submodule", "octocat",
 			[]step{{paths: []string{"platform"}, subject: "chore: bump platform submodule", gitlink: true}}, nil, 1,
 			"pr-delivery: the title names no board key"},
