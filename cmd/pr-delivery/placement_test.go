@@ -126,6 +126,10 @@ func TestRun_ReleasePlacement(t *testing.T) {
 		{name: "a folder whose only lock is not a list of digests is no release", author: pinBumpApp,
 			steps: []step{{paths: []string{kitFolder + "/yarn.lock", kitFolder + "/index.js"}, content: map[string]string{kitFolder + "/yarn.lock": "left-pad@1.0.0:\n  version \"1.0.0\"\n"}, subject: take}}, wantCode: 1, want: ordinary},
 		{name: "a folder holding two locks is no release", author: pinBumpApp, steps: []step{locked.plus(kitFolder+"/other.lock", lockFor(release))}, wantCode: 1, want: ordinary},
+		{name: "the platform App's placement of a locked release passes and asks the board nothing", author: platformApp, steps: []step{locked}, want: passes},
+		{name: "the platform App's placement that does not match its lock is judged in full", author: platformApp, steps: []step{placeStep(edited, lockFor(release))},
+			wantCode: 1, want: notPlaced + "vendor/kit/dist/index.js differs from its digest in vendor/kit/kit.lock"},
+		{name: "the platform App's placement that also edits a file outside the folder is judged in full", author: platformApp, steps: []step{locked.plus("cmd/tool/main.go", "package main\n")}, wantCode: 1, want: ordinary},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -169,8 +173,11 @@ func TestRun_ReleasePlacement(t *testing.T) {
 			if tc.wantCode != 0 && strings.Contains(out, "so this placed release needs no") {
 				t.Errorf("output counts the pull request as a placed release\noutput:\n%s", out)
 			}
-			if tc.author == pinBumpApp && *asked != 0 {
+			if (tc.author == pinBumpApp || tc.wantCode == 0) && *asked != 0 {
 				t.Errorf("an App's pull request asked the board %d time(s); want none", *asked)
+			}
+			if noKey := "pr-delivery: the title names no board key\n"; tc.author == platformApp && tc.wantCode != 0 && !strings.Contains(out, noKey) {
+				t.Errorf("output lacks %q, so a pull request that places no release went without a key\noutput:\n%s", noKey, out)
 			}
 		})
 	}
