@@ -22,7 +22,7 @@ const (
 	pinBumpApp    = "mitstack-ci[bot]"
 )
 
-// platformApp is the App whose placed releases go without a key, while its other pull requests need one.
+// platformApp is the App whose placed releases go without the test-first order, while every one of its pull requests needs a key.
 const platformApp = "mitstack-platform[bot]"
 
 // step is one commit: rename moves a file first, keeping or appending to its body, remove deletes files, then each path is written, or, for a gitlink step, pointed at the seed commit as a submodule. A path in content is written with exactly that text. A seed step is committed into the seed itself, so the range starts after it.

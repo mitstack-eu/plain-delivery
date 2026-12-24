@@ -11,14 +11,16 @@ import (
 	"testing"
 )
 
-// A pull request that an App on either list opens and that only places a release, every file matching the lock at the folder's root, needs no test-first order and no board key.
+// A pull request that a listed App opens and that only places a release, every file matching the lock at the folder's root, needs no test-first order, and the platform App's needs a claimed key in its title.
 
 const (
-	kitFolder = "vendor/kit"
-	kitLock   = "vendor/kit/kit.lock"
-	take      = "Take kit v0.1.0"
-	ordinary  = "pr-delivery: the code this pull request changes has no test, since no commit changes a test file"
-	notPlaced = "pr-delivery: vendor/kit is not a placed release: "
+	kitFolder    = "vendor/kit"
+	kitLock      = "vendor/kit/kit.lock"
+	take         = "Take kit v0.1.0"
+	ordinary     = "pr-delivery: the code this pull request changes has no test, since no commit changes a test file"
+	notPlaced    = "pr-delivery: vendor/kit is not a placed release: "
+	noneNeedsKey = "pr-delivery: this pull request places no release that needs a board key"
+	unclaimed    = "pr-delivery: MIT-13 is Ready on the board, and a pull request may name only an issue that is In Progress or Pull Request"
 )
 
 // lockFor writes a release lock for files, keyed by their path inside the folder, the way a release job writes one.
@@ -81,12 +83,13 @@ func TestRun_ReleasePlacement(t *testing.T) {
 	passes := "pr-delivery: every change lies in vendor/kit, and its release lock vendor/kit/kit.lock matches all 3 of its files, so this placed release needs no test-first order and no board key"
 
 	cases := []struct {
-		name, author string
-		steps        []step
-		link         bool
-		mode, merge  string
-		wantCode     int
-		want         string
+		name, author, title string
+		ask                 bool
+		steps               []step
+		link                bool
+		mode, merge         string
+		wantCode            int
+		want                string
 	}{
 		{name: "an App's first placement of a locked release passes and asks the board nothing", author: pinBumpApp, steps: []step{locked}, want: passes},
 		{name: "an App's newer release that rewrites and deletes files in the folder passes", author: pinBumpApp,
@@ -126,7 +129,15 @@ func TestRun_ReleasePlacement(t *testing.T) {
 		{name: "a folder whose only lock is not a list of digests is no release", author: pinBumpApp,
 			steps: []step{{paths: []string{kitFolder + "/yarn.lock", kitFolder + "/index.js"}, content: map[string]string{kitFolder + "/yarn.lock": "left-pad@1.0.0:\n  version \"1.0.0\"\n"}, subject: take}}, wantCode: 1, want: ordinary},
 		{name: "a folder holding two locks is no release", author: pinBumpApp, steps: []step{locked.plus(kitFolder+"/other.lock", lockFor(release))}, wantCode: 1, want: ordinary},
-		{name: "the platform App's placement of a locked release passes and asks the board nothing", author: platformApp, steps: []step{locked}, want: passes},
+		{name: "the platform App's placement whose title alone names a claimed issue passes", author: platformApp, title: "MIT-12: " + take, steps: []step{locked}, want: "pr-delivery: every board key is claimed"},
+		{name: "the platform App's placement whose title names no key fails", author: platformApp, steps: []step{locked}, wantCode: 1, want: "pr-delivery: the title names no board key"},
+		{name: "the platform App's placement whose title names an unclaimed issue fails", author: platformApp, title: "MIT-13: " + take, steps: []step{locked}, wantCode: 1, want: unclaimed},
+		{name: "the platform App's placement whose commit names an unclaimed issue fails", author: platformApp, title: "MIT-12: " + take,
+			steps: []step{func() step { s := locked; s.subject = "MIT-13: " + take; return s }()}, wantCode: 1, want: unclaimed},
+		{name: "asked for a placed release only, the platform App's placement passes before its title names a key", author: platformApp, ask: true, steps: []step{locked},
+			want: strings.TrimSuffix(passes, " and no board key")},
+		{name: "asked for a placed release only, the platform App's edited placement fails", author: platformApp, ask: true, steps: []step{placeStep(edited, lockFor(release))}, wantCode: 1, want: noneNeedsKey},
+		{name: "asked for a placed release only, the placement of an App that needs no key fails", author: pinBumpApp, ask: true, steps: []step{locked}, wantCode: 1, want: noneNeedsKey},
 		{name: "the platform App's placement that does not match its lock is judged in full", author: platformApp, steps: []step{placeStep(edited, lockFor(release))},
 			wantCode: 1, want: notPlaced + "vendor/kit/dist/index.js differs from its digest in vendor/kit/kit.lock"},
 		{name: "the platform App's placement that also edits a file outside the folder is judged in full", author: platformApp, steps: []step{locked.plus("cmd/tool/main.go", "package main\n")}, wantCode: 1, want: ordinary},
@@ -155,13 +166,18 @@ func TestRun_ReleasePlacement(t *testing.T) {
 				runGit(t, dir, "merge", "-q", "--no-ff", "-m", take, "side")
 				head = runGit(t, dir, "rev-parse", "HEAD")
 			}
-			url, asked := fakeBoard(t, map[string]string{"MIT-12": "In Progress"})
+			url, asked := fakeBoard(t, map[string]string{"MIT-12": "In Progress", "MIT-13": "Ready"})
 			t.Setenv("TRACKER_BASE_URL", url)
 			t.Setenv("TRACKER_API_TOKEN", boardToken)
 			t.Setenv("PR_AUTHOR", tc.author)
+			t.Setenv("PR_TITLE", take)
+			args := []string{"--repo", dir, "--base", base, "--head", head, "--title", tc.title}
+			if tc.ask {
+				args = append(args, "--placed-release")
+			}
 			var buf bytes.Buffer
 
-			code := Run([]string{"--repo", dir, "--base", base, "--head", head, "--title", take}, &buf)
+			code := Run(args, &buf)
 
 			out := buf.String()
 			if !slices.Contains(strings.Split(strings.TrimSpace(out), "\n"), tc.want) {
@@ -170,13 +186,14 @@ func TestRun_ReleasePlacement(t *testing.T) {
 			if code != tc.wantCode {
 				t.Errorf("Run = %d; want %d\noutput:\n%s", code, tc.wantCode, out)
 			}
-			if tc.wantCode != 0 && strings.Contains(out, "so this placed release needs no") {
-				t.Errorf("output counts the pull request as a placed release\noutput:\n%s", out)
+			noRelease := tc.want == ordinary || strings.HasPrefix(tc.want, notPlaced)
+			if noRelease != strings.Contains(out, ordinary) {
+				t.Errorf("only a pull request that places no release is held to the test-first order\noutput:\n%s", out)
 			}
-			if (tc.author == pinBumpApp || tc.wantCode == 0) && *asked != 0 {
-				t.Errorf("an App's pull request asked the board %d time(s); want none", *asked)
+			if (tc.author == pinBumpApp || tc.ask) && *asked != 0 {
+				t.Errorf("a run that needs no key asked the board %d time(s); want none", *asked)
 			}
-			if noKey := "pr-delivery: the title names no board key\n"; tc.author == platformApp && tc.wantCode != 0 && !strings.Contains(out, noKey) {
+			if noKey := "pr-delivery: the title names no board key\n"; tc.author == platformApp && noRelease && !strings.Contains(out, noKey) {
 				t.Errorf("output lacks %q, so a pull request that places no release went without a key\noutput:\n%s", noKey, out)
 			}
 		})
