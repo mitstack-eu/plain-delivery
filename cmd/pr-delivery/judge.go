@@ -37,8 +37,8 @@ func judgeOrder(commits []commit) []string {
 // statusReader answers each key's board status, leaving out a key the board does not hold.
 type statusReader func(keys []string) (map[string]string, error)
 
-// judgeKeys fails a title or a range that names no key, since a squash lands the title and a rebase the commits, and a key the board does not hold as claimed.
-func judgeKeys(title string, commits []commit, read statusReader) []string {
+// judgeKeys fails a title that names no key, a range that names none where commitKey is set, since a squash lands the title and a rebase the commits, and a key the board does not hold as claimed.
+func judgeKeys(title string, commits []commit, commitKey bool, read statusReader) []string {
 	var failures []string
 	titleKeys := boardkeys.Named(title, "")
 	if len(titleKeys) == 0 {
@@ -48,7 +48,7 @@ func judgeKeys(title string, commits []commit, read statusReader) []string {
 	for _, c := range commits {
 		commitKeys = boardkeys.Merge(commitKeys, boardkeys.Named(c.Subject, c.Body))
 	}
-	if len(commitKeys) == 0 {
+	if commitKey && len(commitKeys) == 0 {
 		failures = append(failures, "no commit names a board key")
 	}
 	keys := boardkeys.Merge(titleKeys, commitKeys)

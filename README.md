@@ -143,7 +143,8 @@ nor code, since it changes no behaviour and no assertion.
 
 The second rule takes every key the title and the commits name, delivering or
 referencing, as `pr-keys` reads them. The title and at least one commit must
-each name one. The command then asks the board for each key's status in one
+each name one, except where a placed release described below needs only the
+title's. The command then asks the board for each key's status in one
 `GET /v1/issues?keys=...&fields=status` request, and passes only a key that is
 `In Progress` or `Pull Request`. A key the board does not hold fails, and so
 does one in any other status, such as `Backlog`, `Ready`, `Done` or
@@ -165,14 +166,26 @@ a listed login. Adding an App to the list takes a change to that file, and no
 label, trailer or variable extends it.
 
 A third App, `mitstack-platform[bot]`, stands in `releaseApps` in the same
-file. It goes without a key only when its pull request places a release, which
-means that it only copies a finished release, such as a new version of the
-design system, into one folder. The command checks that as the next paragraph
-describes. Every other pull request the App opens is judged in full, with its
-keys and their status.
+file. Some of its pull requests place a release, which means that they only
+copy a finished release, such as a new version of the design system, into one
+folder. Such a pull request needs no test-first order, and it still names a
+claimed issue in its title. Its commit may go without a key, because the App
+writes that commit before the issue exists. A key the commit does name is
+judged like any other. Every other pull request the App opens is judged in
+full.
 
-A pull request that only places a release is spared the commit order too when
-one of these three Apps opens it. The command takes every path that changes
+The repository that receives such a release files its issue, so its workflow
+first asks whether there is one to file. With `--placed-release` the command
+judges no order and no key. It exits 0 only for a placed release by an App in
+`releaseApps`, and 1 for every other pull request:
+
+```sh
+PR_AUTHOR="mitstack-platform[bot]" \
+  go run ./cmd/pr-delivery --repo . --base origin/main --head HEAD --placed-release
+```
+
+A pull request that only places a release is spared the commit order when one
+of these three Apps opens it. The command takes every path that changes
 between the merge base and the head, counting a rename at both ends. It then
 looks for the deepest folder below the repository's root that holds them all
 and whose root holds exactly one `*.lock` file listing digests. Each line of
