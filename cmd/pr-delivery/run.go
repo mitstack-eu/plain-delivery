@@ -17,7 +17,7 @@ var keylessApps = []string{
 	"mitstack-ci[bot]", // the workspace's platform pin bump
 }
 
-// releaseApps are the logins of the GitHub Apps that go without a board key only where a pull request places a release, since a board issue stands behind their other pull requests.
+// releaseApps are the logins of the GitHub Apps that go without a board key only where a pull request places a release, since that is all the check can compare with a lock.
 var releaseApps = []string{"mitstack-platform[bot]"}
 
 // Run judges the commits in merge-base(--base, --head)..--head and --title, writing every message to stdout and returning 2 on a bad flag, 1 on a failed check and 0 on a pass.

@@ -159,27 +159,30 @@ workflow passes the author's login from the event as `PR_AUTHOR`, or the
 command takes it as `--author`. For a listed login, the command judges
 neither the keys nor their status and asks the board nothing, while it still
 judges the commit order. Every other author is judged in full, another App
-included. GitHub gives a login ending in `[bot]` only to an App, so a person
-cannot open a pull request under a listed login. Adding an App to the list
-takes a change to that file, and no label, trailer or variable extends it.
+included, except for the placed releases described below. GitHub gives a login
+ending in `[bot]` only to an App, so a person cannot open a pull request under
+a listed login. Adding an App to the list takes a change to that file, and no
+label, trailer or variable extends it.
 
-A third App, `mitstack-platform[bot]`, goes without a key only when its pull
-request places a release, such as a new version of the design system. It
-stands in `releaseApps` in the same file. Every other pull request it opens is
-judged in full, with its keys and their status.
+A third App, `mitstack-platform[bot]`, stands in `releaseApps` in the same
+file. It goes without a key only when its pull request places a release, which
+means that it only copies a finished release, such as a new version of the
+design system, into one folder. The command checks that as the next paragraph
+describes. Every other pull request the App opens is judged in full, with its
+keys and their status.
 
 A pull request that only places a release is spared the commit order too when
-one of these three Apps opens it. The command takes every path that changes between the merge base
-and the head, counting a rename at both ends. It then looks for the deepest
-folder below the repository's root that holds them all and whose root holds
-exactly one `*.lock` file listing digests. Each line of that lock, other than
-a `#` comment, holds a sha256 in hex, two spaces, and a path inside the
-folder. The command reads every file under the folder from the head commit
-and hashes it itself, so nothing from the pull request runs. It passes the
-pull request only when the lock lists every file with its digest, names no
-file the folder lacks and no path leading out of it, and every file in the
-folder is a plain file, not executable, a link or a submodule. When any of
-these fails, it prints why and judges the pull request in full. When git
+one of these three Apps opens it. The command takes every path that changes
+between the merge base and the head, counting a rename at both ends. It then
+looks for the deepest folder below the repository's root that holds them all
+and whose root holds exactly one `*.lock` file listing digests. Each line of
+that lock, other than a `#` comment, holds a sha256 in hex, two spaces, and a
+path inside the folder. The command reads every file under the folder from the
+head commit and hashes it itself, so nothing from the pull request runs. It
+passes the pull request only when the lock lists every file with its digest,
+names no file the folder lacks and no path leading out of it, and every file
+in the folder is a plain file, not executable, a link or a submodule. When any
+of these fails, it prints why and judges the pull request in full. When git
 cannot read the folder at all, the run fails. A person's pull request is never
 spared this way, since a person can rewrite a lock to match a hand edit.
 
