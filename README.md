@@ -1,8 +1,10 @@
 # plain-delivery
 
 These commands tie a repository's pull requests to its board, the work tracker where every
-piece of work is an issue with a key such as `MIT-123`. This page is for the owner of a
-repository that runs them.
+piece of work is an issue with a key such as `MIT-123`. mitstack, a platform that builds and
+runs apps, made them for its own repositories; after you sign in,
+[its first tutorial](https://api.mitstack.dev/docs/tutorials/sign-up-and-get-started) shows
+what it does. This page is for the owner of a repository that runs them.
 
 Two commands judge a pull request, and a third records what a push to `main` delivered. The
 picture was read from `cmd/` and `.github/workflows/ci.yml`.
