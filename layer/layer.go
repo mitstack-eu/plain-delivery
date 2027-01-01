@@ -54,6 +54,7 @@ var repositories = map[string]Name{
 	"design-system":               Internal,
 	"mitstack-engineering-course": Internal,
 	"static-serve-source":         Internal,
+	"trial-managed-ci":            Internal,
 }
 
 // Every scratch proof app mitstack creates for itself, and its -ci and -cd repositories, is named with this prefix, so one rule places them all.
